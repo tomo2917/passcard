@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>緊急パスカード</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#f5b942">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="パスカード">
+<style>
+  :root{
+    --paper:#f6f3ec; --ink:#3a3630; --sub:#8a8378;
+    --amber:#f5b942; --amber-deep:#c98f1b; --amber-bg:#fdf3dc;
+    --used:#d8d3ca; --blue:#4a7fa5; --blue-bg:#eaf2f8;
+    --green:#5a8f5d;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0; padding:16px 14px 40px; background:var(--paper); color:var(--ink);
+    font-family:"Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo",system-ui,sans-serif;
+    max-width:480px; margin-inline:auto; line-height:1.6;
+  }
+  header{text-align:center; margin-bottom:14px;}
+  h1{font-size:1.15rem; margin:0; letter-spacing:.12em;}
+  #weekLabel{color:var(--sub); font-size:.82rem; margin-top:2px;}
+  #remainLabel{font-size:.95rem; margin-top:6px; font-weight:600;}
+
+  .card{
+    border-radius:14px; padding:16px; margin:12px 0; position:relative;
+    user-select:none;
+  }
+  .pass{
+    border:2px dashed var(--amber-deep); background:var(--amber-bg);
+    cursor:pointer; transition:transform .08s;
+    text-align:center;
+  }
+  .pass:active{transform:scale(.98);}
+  .pass .title{font-size:1.05rem; font-weight:700; letter-spacing:.2em; color:var(--amber-deep);}
+  .pass .hint{font-size:.78rem; color:var(--sub); margin-top:4px;}
+  .pass .lally{font-size:.68rem; color:var(--sub); margin-top:10px; border-top:1px dotted var(--amber-deep); padding-top:6px;}
+  .pass.confirm{background:var(--amber); border-style:solid;}
+  .pass.confirm .title{color:#fff;}
+  .pass.confirm .hint{color:#fff; font-weight:700;}
+  .pass.used{
+    border:2px solid var(--used); background:#eceae4; cursor:default; color:var(--sub);
+  }
+  .pass.used .title{color:var(--sub); text-decoration:line-through; text-decoration-thickness:2px;}
+  .pass.used::after{
+    content:"使用済"; position:absolute; top:10px; right:12px;
+    border:2px solid var(--sub); color:var(--sub); border-radius:6px;
+    padding:1px 7px; font-size:.75rem; transform:rotate(8deg); opacity:.75;
+  }
+  .undo{background:none; border:none; color:var(--blue); font-size:.75rem; text-decoration:underline; cursor:pointer; margin-top:6px;}
+
+  #extraZone{display:none; text-align:center; margin:14px 0;}
+  #extraZone p{font-size:.85rem; color:var(--sub); margin:8px 0;}
+  #extraBtn{
+    border:1px solid var(--sub); background:#fff; color:var(--ink);
+    border-radius:10px; padding:10px 14px; font-size:.9rem; cursor:pointer;
+  }
+
+  details.recovery{
+    border:2px solid var(--blue); border-radius:14px; background:var(--blue-bg);
+    margin:18px 0; overflow:hidden;
+  }
+  details.recovery summary{
+    list-style:none; cursor:pointer; padding:14px 16px; font-weight:700; color:var(--blue);
+    display:flex; align-items:center; gap:8px;
+  }
+  details.recovery summary::-webkit-details-marker{display:none;}
+  .recovery .body{padding:0 16px 16px;}
+  .recovery .script{
+    background:#fff; border-radius:10px; padding:12px; font-size:.9rem; margin-bottom:12px;
+  }
+  .recovery label{display:flex; gap:10px; align-items:flex-start; margin:10px 0; font-size:.92rem; cursor:pointer;}
+  .recovery input[type=checkbox]{width:20px; height:20px; margin-top:2px; accent-color:var(--blue);}
+  .recovery input[type=text]{
+    width:100%; border:1px solid #c6d6e2; border-radius:8px; padding:8px; font-size:.9rem; background:#fff;
+  }
+  #recoverBtn{
+    width:100%; margin-top:12px; padding:12px; border:none; border-radius:10px;
+    background:var(--blue); color:#fff; font-size:1rem; font-weight:700; cursor:pointer;
+  }
+  #recoverBtn:disabled{background:#b6c6d2; cursor:default;}
+
+  section.block{margin-top:22px;}
+  section.block h2{font-size:.85rem; color:var(--sub); letter-spacing:.1em; border-bottom:1px solid #ddd8cf; padding-bottom:4px;}
+  ul.log{list-style:none; padding:0; margin:8px 0; font-size:.85rem;}
+  ul.log li{padding:3px 0; border-bottom:1px dotted #e2ddd3;}
+  ul.log li .tag{display:inline-block; width:5.5em; color:var(--sub);}
+  .empty{color:var(--sub); font-size:.82rem;}
+
+  .habit{margin-top:22px;}
+  .habit .bar{height:10px; background:#e6e1d7; border-radius:5px; overflow:hidden;}
+  .habit .fill{height:100%; background:var(--green); border-radius:5px; transition:width .3s;}
+  .habit .cap{font-size:.78rem; color:var(--sub); margin-top:4px; text-align:center;}
+
+  table.hist{width:100%; border-collapse:collapse; font-size:.82rem; margin-top:8px;}
+  table.hist th,table.hist td{padding:4px 6px; text-align:center; border-bottom:1px dotted #e2ddd3;}
+  table.hist th{color:var(--sub); font-weight:600;}
+
+  #toast{
+    position:fixed; left:50%; bottom:24px; transform:translateX(-50%);
+    background:var(--ink); color:#fff; padding:10px 18px; border-radius:20px;
+    font-size:.88rem; opacity:0; pointer-events:none; transition:opacity .3s; max-width:90%;
+    text-align:center;
+  }
+  #toast.show{opacity:.95;}
+  footer{margin-top:26px; font-size:.68rem; color:var(--sub); text-align:center;}
+</style>
+</head>
+<body>
+<header>
+  <h1>緊急パスカード</h1>
+  <div id="weekLabel"></div>
+  <div id="remainLabel"></div>
+</header>
+
+<div id="cardArea"></div>
+
+<div id="extraZone">
+  <p>今週のパスは使い切り。それでも週は続く。<br>持ち込んだ夜は記録だけして、下の復旧カードへ。</p>
+  <button id="extraBtn">パスなしで持ち込んでしまった（記録する）</button>
+</div>
+
+<details class="recovery" id="recoveryCard">
+  <summary>🛟 復旧カード — スリップした時だけ開く</summary>
+  <div class="body">
+    <div class="script">
+      これは<b>ラプス（1回の出来事）</b>であり、<b>リラプス（崩壊）ではない</b>。<br>
+      私の翌日復帰率は、27週分のデータ上ほぼ100%。<br>
+      再発を生むのはスリップではなく、スリップの破局的解釈。
+    </div>
+    <label><input type="checkbox" class="rstep"> ① 充電器をリビングに戻した</label>
+    <label><input type="checkbox" class="rstep"> ② 3行レビューに一言書いた（下のメモでも可）</label>
+    <label><input type="checkbox" class="rstep"> ③ 終了。<b>反省禁止。</b></label>
+    <input type="text" id="recoverMemo" maxlength="60" placeholder="一言メモ（任意）">
+    <button id="recoverBtn" disabled>復帰完了</button>
+  </div>
+</details>
+
+<section class="block">
+  <h2>今週の記録</h2>
+  <ul class="log" id="weekLog"></ul>
+</section>
+
+<section class="habit">
+  <div class="bar"><div class="fill" id="habitFill"></div></div>
+  <div class="cap" id="habitCap"></div>
+</section>
+
+<section class="block">
+  <h2>過去の週（日曜レビュー用）</h2>
+  <div id="histArea"></div>
+</section>
+
+<footer>
+  緊急予備: Sharif &amp; Shu ／ 復旧カード: Marlatt（AVE）／ 66日: Lally 2010<br>
+  データはこの端末のブラウザ内にのみ保存されます
+</footer>
+
+<div id="toast"></div>
+
+<script>
+(function(){
+  const KEY = "passcard-v1";
+  const CARDS = 2;
+  const DAY_SHIFT_H = 5;                       // 朝5時を日付境界にする
+  const HABIT_START = new Date(2026, 6, 6);    // 2026-07-06 P1開始
+  const HABIT_GOAL_DAYS = 66;                  // Lally 2010 中央値
+  const YOUBI = "日月火水木金土";
+
+  // ---- 日付ユーティリティ ----
+  function effNow(){ return new Date(Date.now() - DAY_SHIFT_H*3600*1000); }
+  function strip(d){ return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function fmt(d){ return (d.getMonth()+1)+"/"+d.getDate()+"("+YOUBI[d.getDay()]+")"; }
+  function isoWeek(d){
+    const t = strip(d);
+    const day = (t.getDay()+6)%7;
+    t.setDate(t.getDate()-day+3);              // その週の木曜
+    const jan4 = new Date(t.getFullYear(),0,4);
+    const jd = (jan4.getDay()+6)%7;
+    jan4.setDate(jan4.getDate()-jd+3);         // 第1週の木曜
+    const week = 1 + Math.round((t-jan4)/(7*86400000));
+    return {year:t.getFullYear(), week:week};
+  }
+  function weekKeyOf(d){
+    const w = isoWeek(d);
+    return w.year+"-W"+String(w.week).padStart(2,"0");
+  }
+  function weekRange(d){
+    const t = strip(d);
+    const day = (t.getDay()+6)%7;
+    const mon = new Date(t); mon.setDate(t.getDate()-day);
+    const sun = new Date(mon); sun.setDate(mon.getDate()+6);
+    return fmt(mon)+" 〜 "+fmt(sun);
+  }
+
+  // ---- 状態 ----
+  let state = load();
+  function load(){
+    try{
+      const s = JSON.parse(localStorage.getItem(KEY));
+      if(s && s.weekKey) return s;
+    }catch(e){}
+    return {weekKey: weekKeyOf(effNow()), cards:[null,null], events:[], history:[]};
+  }
+  function save(){ localStorage.setItem(KEY, JSON.stringify(state)); }
+
+  function ensureWeek(){
+    const nowKey = weekKeyOf(effNow());
+    if(state.weekKey === nowKey) return;
+    // 前週をアーカイブして週次リセット
+    const pass  = state.cards.filter(c=>c).length;
+    const extra = state.events.filter(e=>e.t==="extra").length;
+    const rec   = state.events.filter(e=>e.t==="recover").length;
+    state.history.unshift({week:state.weekKey, pass:pass, extra:extra, rec:rec});
+    state.history = state.history.slice(0,12);
+    state.weekKey = nowKey;
+    state.cards = [null,null];
+    state.events = [];
+    save();
+  }
+
+  // ---- 描画 ----
+  let pendingIdx = -1, pendingTimer = null;
+
+  function render(){
+    const now = effNow();
+    const w = isoWeek(now);
+    document.getElementById("weekLabel").textContent =
+      w.year+"年 W"+String(w.week).padStart(2,"0")+"（"+weekRange(now)+"）月曜朝5時にリセット";
+    const remain = CARDS - state.cards.filter(c=>c).length;
+    document.getElementById("remainLabel").textContent = "今週の緊急パス: 残り "+remain+" 枚";
+
+    // パスカード
+    const area = document.getElementById("cardArea");
+    area.innerHTML = "";
+    state.cards.forEach(function(c, i){
+      const div = document.createElement("div");
+      if(c){
+        div.className = "card pass used";
+        div.innerHTML = '<div class="title">緊急パス</div>'+
+          '<div class="hint">'+c.usedAt+' に使用 — 失敗ではなく「予備の計画的使用」</div>'+
+          '<button class="undo" data-i="'+i+'">タップミス？ 取り消す</button>';
+      }else{
+        const conf = (i === pendingIdx);
+        div.className = "card pass"+(conf?" confirm":"");
+        div.dataset.i = i;
+        div.innerHTML = '<div class="title">緊急パス</div>'+
+          '<div class="hint">'+(conf?"もう一度タップで使用を確定":"寝室に持ち込んだ夜にタップ（2回）")+'</div>'+
+          '<div class="lally">1日抜けても習慣形成は壊れない — Lally 2010</div>';
+      }
+      area.appendChild(div);
+    });
+    document.getElementById("extraZone").style.display = (remain===0) ? "block" : "none";
+
+    // 今週のログ
+    const log = document.getElementById("weekLog");
+    log.innerHTML = "";
+    if(state.events.length === 0){
+      log.innerHTML = '<li class="empty">まだ記録なし。カードが2枚とも残ったまま日曜を迎えたら完全勝利。</li>';
+    }else{
+      state.events.forEach(function(e){
+        const li = document.createElement("li");
+        const tag = e.t==="pass" ? "🎫 パス使用" : e.t==="extra" ? "📱 持ち込み" : "🛟 復帰完了";
+        li.innerHTML = '<span class="tag">'+e.date+'</span> '+tag+(e.memo?(" — "+e.memo):"");
+        log.appendChild(li);
+      });
+    }
+
+    // 66日バー
+    const elapsed = Math.max(0, Math.floor((strip(now)-HABIT_START)/86400000));
+    const left = Math.max(0, HABIT_GOAL_DAYS - elapsed);
+    const pct = Math.min(100, Math.round(elapsed/HABIT_GOAL_DAYS*100));
+    document.getElementById("habitFill").style.width = pct+"%";
+    document.getElementById("habitCap").textContent = left>0
+      ? "充電器習慣の自動化（9/10目安）まで あと"+left+"日 — まだキツいのが正常"
+      : "66日到達！ここからは習慣が味方";
+
+    // 履歴
+    const hist = document.getElementById("histArea");
+    if(state.history.length === 0){
+      hist.innerHTML = '<div class="empty">来週の月曜、ここに今週の成績が入る。</div>';
+    }else{
+      let html = '<table class="hist"><tr><th>週</th><th>パス使用</th><th>パスなし</th><th>阻止日数</th></tr>';
+      state.history.forEach(function(h){
+        const blocked = Math.max(0, 7 - h.pass - h.extra);
+        html += "<tr><td>"+h.week.replace("2026-","")+"</td><td>"+h.pass+"</td><td>"+h.extra+"</td><td><b>"+blocked+"/7</b></td></tr>";
+      });
+      hist.innerHTML = html + "</table>";
+    }
+  }
+
+  function toast(msg){
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    setTimeout(function(){ t.classList.remove("show"); }, 3200);
+  }
+
+  // ---- 操作 ----
+  document.getElementById("cardArea").addEventListener("click", function(ev){
+    const undo = ev.target.closest(".undo");
+    if(undo){
+      const i = +undo.dataset.i;
+      const ts = state.cards[i] && state.cards[i].ts;
+      state.cards[i] = null;
+      state.events = state.events.filter(function(e){ return !(e.t==="pass" && e.ts===ts); });
+      save(); pendingIdx = -1; render();
+      toast("取り消しました");
+      return;
+    }
+    const card = ev.target.closest(".pass");
+    if(!card || card.classList.contains("used")) return;
+    const i = +card.dataset.i;
+    if(pendingIdx === i){
+      clearTimeout(pendingTimer); pendingIdx = -1;
+      const ts = Date.now();
+      state.cards[i] = {usedAt: fmt(effNow()), ts: ts};
+      state.events.push({t:"pass", date: fmt(effNow()), ts: ts});
+      save(); render();
+      toast("パス使用を記録。予備の計画的使用であり、失敗ではない。");
+    }else{
+      pendingIdx = i; render();
+      clearTimeout(pendingTimer);
+      pendingTimer = setTimeout(function(){ pendingIdx = -1; render(); }, 4000);
+    }
+  });
+
+  document.getElementById("extraBtn").addEventListener("click", function(){
+    state.events.push({t:"extra", date: fmt(effNow()), ts: Date.now()});
+    save(); render();
+    document.getElementById("recoveryCard").open = true;
+    toast("記録した。これはデータであって、判決ではない。");
+  });
+
+  const steps = Array.prototype.slice.call(document.querySelectorAll(".rstep"));
+  const recoverBtn = document.getElementById("recoverBtn");
+  steps.forEach(function(cb){
+    cb.addEventListener("change", function(){
+      recoverBtn.disabled = !steps.every(function(s){ return s.checked; });
+    });
+  });
+  recoverBtn.addEventListener("click", function(){
+    const memo = document.getElementById("recoverMemo").value.trim();
+    state.events.push({t:"recover", date: fmt(effNow()), ts: Date.now(), memo: memo || undefined});
+    save();
+    steps.forEach(function(s){ s.checked = false; });
+    document.getElementById("recoverMemo").value = "";
+    recoverBtn.disabled = true;
+    document.getElementById("recoveryCard").open = false;
+    render();
+    toast("復帰完了。今日はもう終わり。反省禁止。");
+  });
+
+  // ---- 起動・週替わり検知 ----
+  ensureWeek(); render();
+  window.addEventListener("focus", function(){ ensureWeek(); render(); });
+  document.addEventListener("visibilitychange", function(){
+    if(!document.hidden){ ensureWeek(); render(); }
+  });
+
+  // ---- PWA: オフライン対応 ----
+  if("serviceWorker" in navigator){
+    navigator.serviceWorker.register("sw.js");
+  }
+})();
+</script>
+</body>
+</html>
